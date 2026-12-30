@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CalcLab Lower Sec — Timers & Risk-Reward Minigame</title>
+  <style>
+    :root {
+      --card: rgba(255, 255, 255, 0.95);
+      --ink: #0f172a;
+      --muted: #475569;
+      --violet: #8b5cf6;
+      --ok: #10b981;
+      --ok-d: #047857;
+      --amber: #f59e0b;
+      --amber-d: #b45309;
+      --rose: #f43f5e;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background:
+        radial-gradient(circle at 12% 14%, rgba(254, 240, 138, 0.88), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(103, 232, 249, 0.82), transparent 40%),
+        radial-gradient(circle at 82% 88%, rgba(244, 114, 182, 0.72), transparent 42%),
+        linear-gradient(135deg, #e0f2fe 0%, #ede9fe 52%, #ffe4e6 100%);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      justify-content: center;
+    }
+
+    .shell { width: 100%; max-width: 640px; padding: 16px 14px 32px; display: flex; flex-direction: column; gap: 12px; }
+
+    .panel {
+      background: var(--card);
+      backdrop-filter: blur(12px);
+      border: 2px solid rgba(255, 255, 255, 0.92);
+      border-radius: 26px;
+      padding: 18px;
+      box-shadow: 0 20px 45px rgba(79, 70, 229, 0.16), 0 4px 0 rgba(148, 163, 184, 0.35);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .top-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+
+    .logo {
+      background: linear-gradient(135deg, #06b6d4, #8b5cf6, #ec4899);
+      color: #fff; font-weight: 900; padding: 7px 13px; border-radius: 14px;
+      font-family: ui-monospace, monospace; box-shadow: 0 4px 0 #5b21b6;
+    }
+
+    .brand h1 { margin: 0; font-size: 1.22rem; font-weight: 900; color: #1e1b4b; }
+
+    .pill {
+      background: linear-gradient(135deg, #fef9c3, #e0f2fe);
+      border: 1.5px solid #93c5fd; border-radius: 999px; padding: 5px 12px;
+      font-size: 0.8rem; font-weight: 800; font-family: ui-monospace, monospace; color: #0f172a;
+    }
+
+    .pill.urgent { background: #ffe4e6; border-color: #f43f5e; color: #9f1239; }
+
+    .label {
+      font-size: 0.76rem; font-weight: 900; text-transform: uppercase;
+      letter-spacing: 0.08em; color: #6d28d9; margin-bottom: 8px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    @media (max-width: 540px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } .grid-2 { grid-template-columns: 1fr; } }
+
+    .opt-btn {
+      background: #fff; color: var(--ink); border: 2px solid #cbd5e1; border-radius: 15px;
+      padding: 10px 8px; font-size: 0.88rem; font-weight: 800; cursor: pointer;
+      box-shadow: 0 4px 0 #cbd5e1; touch-action: manipulation;
+    }
+    .opt-btn.active {
+      background: linear-gradient(135deg, #06b6d4, #6366f1); color: #fff;
+      border-color: #4f46e5; box-shadow: 0 4px 0 #3730a3;
+    }
+    .opt-sub { display: block; font-size: 0.7rem; font-weight: 700; opacity: 0.9; margin-top: 2px; }
+
+    .section-card {
+      background: linear-gradient(180deg, #fff 0%, #f8fafc 100%);
+      border: 2px solid #e2e8f0; border-radius: 18px; padding: 12px;
+      display: flex; flex-direction: column; gap: 8px; cursor: pointer;
+    }
+    .section-card.selected { border-color: #8b5cf6; background: linear-gradient(180deg, #faf5ff 0%, #eff6ff 100%); }
+    .section-head { display: flex; align-items: center; justify-content: space-between; font-weight: 900; color: #1e1b4b; }
+    .section-desc { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { border: 1.5px solid #cbd5e1; background: #fff; color: #334155; border-radius: 999px; padding: 4px 10px; font-size: 0.75rem; font-weight: 800; cursor: pointer; }
+    .chip.on { background: linear-gradient(135deg, #10b981, #06b6d4); border-color: #0d9488; color: #fff; }
+
+    .primary-btn {
+      width: 100%; background: linear-gradient(135deg, #10b981, #059669); color: #fff;
+      border: none; border-radius: 17px; padding: 13px; font-size: 1rem; font-weight: 900;
+      text-transform: uppercase; letter-spacing: 0.04em; cursor: pointer; box-shadow: 0 6px 0 var(--ok-d);
+    }
+    .secondary-btn { width: 100%; background: #e2e8f0; color: #0f172a; border: none; border-radius: 15px; padding: 11px; font-size: 0.92rem; font-weight: 800; cursor: pointer; }
+    .mini-btn { background: #f1f5f9; color: #0f172a; border: 1.5px solid #cbd5e1; border-radius: 11px; padding: 6px 11px; font-size: 0.78rem; font-weight: 800; cursor: pointer; }
+
+    .timer-track { width: 100%; height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .timer-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #10b981, #06b6d4, #8b5cf6); transition: width 0.25s linear; }
+    .timer-fill.low { background: linear-gradient(90deg, #f59e0b, #f43f5e); }
+
+    .screen {
+      background: linear-gradient(135deg, #1e1b4b 0%, #0f172a 55%, #164e63 100%);
+      border: 2.5px solid #a78bfa; border-radius: 22px; padding: 18px; text-align: center; color: #fff;
+    }
+    .badge { display: inline-block; background: linear-gradient(135deg, #fbbf24, #f43f5e); color: #fff; font-size: 0.74rem; font-weight: 900; text-transform: uppercase; padding: 4px 12px; border-radius: 999px; }
+
+    .expr {
+      font-size: 1.95rem; font-weight: 900; font-family: ui-monospace, monospace;
+      margin: 12px 0 6px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; color: #fef08a;
+    }
+
+    .frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 1.05; margin: 0 2px; font-size: 0.8em; }
+    .frac .num { padding: 0 5px 2px; border-bottom: 2.4px solid currentColor; }
+    .frac .den { padding: 2px 5px 0; }
+
+    .hint { font-size: 0.82rem; color: #cbd5e1; font-weight: 600; }
+    .panel .hint { color: var(--muted); }
+
+    .ans-input {
+      width: 100%; background: #fff; border: 2.5px solid #93c5fd; border-radius: 16px;
+      padding: 12px 14px; font-size: 1.25rem; font-weight: 900; color: var(--ink);
+      font-family: ui-monospace, monospace; text-align: center; outline: none;
+    }
+    .ans-input:focus { border-color: var(--violet); }
+
+    .keypad { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .key { background: #fff; color: var(--ink); border: 2px solid #cbd5e1; border-radius: 13px; padding: 11px 4px; font-size: 1.05rem; font-weight: 900; cursor: pointer; box-shadow: 0 4px 0 #cbd5e1; }
+    .key.op { background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%); border-color: #38bdf8; color: #0369a1; box-shadow: 0 4px 0 #0284c7; }
+    .key.warn { background: linear-gradient(180deg, #ffe4e6 0%, #fecdd3 100%); border-color: #fb7185; color: #be123c; box-shadow: 0 4px 0 #e11d48; }
+
+    .action-row { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+    .hint-btn { background: linear-gradient(135deg, #fbbf24, #f97316); color: #fff; border: none; border-radius: 17px; font-weight: 900; cursor: pointer; box-shadow: 0 6px 0 var(--amber-d); }
+
+    .feedback { border-radius: 16px; padding: 12px 14px; font-size: 0.92rem; line-height: 1.45; font-weight: 600; }
+    .feedback.ok { background: #dcfce7; border: 2px solid #22c55e; color: #14532d; }
+    .feedback.warn { background: #fef3c7; border: 2px solid #f59e0b; color: #78350f; }
+    .feedback.bad { background: #ffe4e6; border: 2px solid #f43f5e; color: #881337; }
+    .feedback.hint { background: #ede9fe; border: 2px solid #8b5cf6; color: #3b0764; }
+
+    /* Vault Multiplier Minigame */
+    .vault-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .vault-box { background: #f8fafc; border: 2px solid #cbd5e1; border-radius: 16px; padding: 10px 12px; text-align: center; }
+    .vault-box .k { font-size: 0.72rem; text-transform: uppercase; font-weight: 900; color: var(--muted); }
+    .vault-box .v { font-size: 1.35rem; font-weight: 900; font-family: ui-monospace, monospace; color: #1e1b4b; }
+
+    .lane-btn {
+      background: #fff; border: 2px solid #cbd5e1; border-radius: 15px; padding: 10px;
+      font-weight: 900; cursor: pointer; box-shadow: 0 4px 0 #cbd5e1;
+    }
+    .lane-btn.active { background: linear-gradient(135deg, #f59e0b, #ec4899); color: #fff; border-color: #be185d; box-shadow: 0 4px 0 #9d174d; }
+
+    .review-list { max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; }
+    .review-item { background: #f8fafc; border: 1.5px solid #e2e8f0; border-left: 5px solid #10b981; border-radius: 12px; padding: 9px 12px; font-size: 0.86rem; font-family: ui-monospace, monospace; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .review-item.warn { border-left-color: #f59e0b; background: #fffbeb; }
+    .review-item.bad { border-left-color: #f43f5e; background: #fff1f2; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- SETUP -->
+    <div id="setupView" class="panel">
+      <div class="top-bar">
+        <div class="brand"><span class="logo">±n³</span><h1>CalcLab Lower Sec</h1></div>
+        <span class="pill">Timers + Vault Game</span>
+      </div>
+
+      <div>
+        <div class="label"><span>1. Section Mode</span></div>
+        <div class="grid-3" id="modeRow">
+          <button class="opt-btn active" data-mode="basics">Basics<span class="opt-sub">+ and −</span></button>
+          <button class="opt-btn" data-mode="intermediate">Intermediate<span class="opt-sub">× and ÷</span></button>
+          <button class="opt-btn" data-mode="mix">Mix<span class="opt-sub">All selected</span></button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="section-card selected" id="cardBasics">
+          <div class="section-head"><span>Basics Section</span><input type="checkbox" id="chkBasics" checked /></div>
+          <div class="section-desc">Signed integers (+ / −) &amp; stacked fraction add/sub.</div>
+          <div class="chip-row">
+            <button type="button" class="chip on" data-topic="int_add">Int +</button>
+            <button type="button" class="chip on" data-topic="int_sub">Int −</button>
+            <button type="button" class="chip on" data-topic="frac_addsub">Frac +/−</button>
+          </div>
+        </div>
+        <div class="section-card selected" id="cardInter">
+          <div class="section-head"><span>Intermediate Section</span><input type="checkbox" id="chkInter" checked /></div>
+          <div class="section-desc">Signed integers (× / ÷), x²/x³ &amp; stacked fraction ×/÷.</div>
+          <div class="chip-row">
+            <button type="button" class="chip on" data-topic="int_mul">Int ×</button>
+            <button type="button" class="chip on" data-topic="int_div">Int ÷</button>
+            <button type="button" class="chip on" data-topic="powers">x² / x³</button>
+            <button type="button" class="chip on" data-topic="frac_muldiv">Frac ×/÷</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="label"><span>2. Calculation Time Limit</span></div>
+        <div class="grid-4" id="timerRow">
+          <button class="opt-btn active" data-sec="0">Untimed</button>
+          <button class="opt-btn" data-sec="10">10s</button>
+          <button class="opt-btn" data-sec="20">20s</button>
+          <button class="opt-btn" data-sec="30">30s</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="label"><span>3. Number of Questions</span><span class="pill" id="countPreview">Auto-Random (6–12)</span></div>
+        <div class="grid-3" id="countModeRow">
+          <button class="opt-btn active" data-cmode="auto">Auto Random</button>
+          <button class="opt-btn" data-cmode="range">Random Range</button>
+          <button class="opt-btn" data-cmode="fixed">Fixed 10</button>
+        </div>
+      </div>
+
+      <button class="primary-btn" id="startBtn">Generate &amp; Start ▶</button>
+    </div>
+
+    <!-- GAME -->
+    <div id="gameView" class="panel hidden">
+      <div class="top-bar">
+        <span class="pill" id="hudProg">Q 1/8</span>
+        <span class="pill" id="hudScore">Score: 0</span>
+        <span class="pill" id="hudTimer">∞</span>
+        <button class="mini-btn" id="menuBtn">Menu</button>
+      </div>
+      <div class="timer-track"><div class="timer-fill" id="timerFill"></div></div>
+
+      <div class="screen">
+        <span class="badge" id="qBadge">Basics</span>
+        <div class="expr" id="qExpr"></div>
+        <div class="hint">Type integers or fractions (e.g. -3/4) — shown stacked after checking</div>
+      </div>
+
+      <input id="ansInput" class="ans-input" type="text" placeholder="Type answer..." autocomplete="off" spellcheck="false" />
+
+      <div class="keypad" id="keypad">
+        <button class="key" data-ins="7">7</button><button class="key" data-ins="8">8</button><button class="key" data-ins="9">9</button><button class="key op" data-ins="-">−</button><button class="key warn" data-act="back">⌫</button>
+        <button class="key" data-ins="4">4</button><button class="key" data-ins="5">5</button><button class="key" data-ins="6">6</button><button class="key op" data-ins="/">/</button><button class="key warn" data-act="clear">C</button>
+        <button class="key" data-ins="1">1</button><button class="key" data-ins="2">2</button><button class="key" data-ins="3">3</button><button class="key" data-ins="0">0</button><button class="key op" data-ins=".">.</button>
+      </div>
+
+      <div id="feedback" class="feedback hidden"></div>
+      <div class="action-row" id="actionRow">
+        <button class="hint-btn" id="hintBtn">💡 Hint</button>
+        <button class="primary-btn" id="checkBtn">Check</button>
+      </div>
+      <button class="primary-btn hidden" id="nextBtn" style="background:linear-gradient(135deg,#06b6d4,#6366f1); box-shadow:0 6px 0 #3730a3;">Next ▶</button>
+    </div>
+
+    <!-- RESULTS -->
+    <div id="resultsView" class="panel hidden">
+      <div class="screen">
+        <div style="font-size:1.35rem; font-weight:900;" id="resTitle">Round Complete!</div>
+        <div class="hint" id="resSub" style="margin-top:4px;"></div>
+      </div>
+      <div class="review-list" id="reviewList"></div>
+      <button class="primary-btn" id="vaultBtn" style="background:linear-gradient(135deg,#f59e0b,#ec4899); box-shadow:0 6px 0 #9d174d;">
+        Play Vault Multiplier (Virtual Chips) 🎰
+      </button>
+      <button class="primary-btn" id="retryBtn">New Randomised Round</button>
+      <button class="secondary-btn" id="backSetupBtn">Change Settings</button>
+    </div>
+
+    <!-- RISK-REWARD VAULT MINIGAME -->
+    <div id="vaultView" class="panel hidden">
+      <div class="top-bar">
+        <span class="pill" id="vaultRound">Round 1/3</span>
+        <button class="mini-btn" id="vaultBankBtn">🏦 Bank Half</button>
+        <button class="mini-btn" id="vaultExitBtn">Results</button>
+      </div>
+
+      <div class="vault-stats">
+        <div class="vault-box"><div class="k">Active Chips</div><div class="v" id="chipsActive">100</div></div>
+        <div class="vault-box"><div class="k">Safe Vault (Locked)</div><div class="v" id="chipsVault">0</div></div>
+      </div>
+
+      <div>
+        <div class="label"><span>1. Choose Risk Lane</span></div>
+        <div class="grid-3" id="laneRow">
+          <button type="button" class="lane-btn active" data-mult="1.5">Safe 1.5×</button>
+          <button type="button" class="lane-btn" data-mult="2">Risky 2×</button>
+          <button type="button" class="lane-btn" data-mult="3">Wild 3×</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="label"><span>2. Stake Chips</span></div>
+        <div class="grid-4" id="stakeRow">
+          <button type="button" class="opt-btn active" data-stake="10">10</button>
+          <button type="button" class="opt-btn" data-stake="25">25</button>
+          <button type="button" class="opt-btn" data-stake="50">50</button>
+          <button type="button" class="opt-btn" data-stake="all">ALL-IN</button>
+        </div>
+      </div>
+
+      <div class="screen">
+        <span class="badge" id="vaultBadge">Speed Challenge</span>
+        <div class="expr" id="vaultExpr"></div>
+        <div class="hint" id="vaultHint">Answer right to multiply your stake; wrong loses the stake.</div>
+      </div>
+
+      <input id="vaultInput" class="ans-input" type="text" placeholder="Answer to win stake..." autocomplete="off" />
+      <div id="vaultFeedback" class="feedback hidden"></div>
+      <button class="primary-btn" id="vaultSpinBtn">Lock Stake &amp; Check 🎲</button>
+      <button class="secondary-btn hidden" id="vaultNextBtn">Next Vault Round ▶</button>
+    </div>
+  </div>
+
+  <script>
+    const el = (id) => document.getElementById(id);
+    const rand = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const nz = (a, b) => { let n = 0; while (!n) n = rand(a, b); return n; };
+    const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
+
+    const sfx = {
+      tone(freq, dur, type = 'sine') {
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = ctx.createOscillator(), gain = ctx.createGain();
+          osc.type = type; osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.06, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+          osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + dur);
+        } catch {}
+      },
+      ok() { this.tone(680, 0.12, 'triangle'); setTimeout(() => this.tone(920, 0.16, 'triangle'), 85); },
+      bad() { this.tone(220, 0.2, 'sawtooth'); }
+    };
+
+    function fmtSigned(n) { return n < 0 ? `(${n})` : `${n}`; }
+    function reduceFrac(n, d) {
+      if (n === 0) return { num: 0, den: 1 };
+      const g = gcd(n, d); let num = n / g, den = d / g;
+      if (den < 0) { num = -num; den = -den; }
+      return { num, den };
+    }
+    function fracHTML(n, d) {
+      const r = reduceFrac(n, d);
+      if (r.den === 1) return `<span>${r.num}</span>`;
+      const sign = r.num < 0 ? '−' : '';
+      return `<span class="frac"><span class="num">${sign}${Math.abs(r.num)}</span><span class="den">${r.den}</span></span>`;
+    }
+    function parseFracInput(str) {
+      const s = (str || '').trim().replace(/−/g, '-').replace(/\s+/g, '');
+      if (!s) return null;
+      if (s.includes('/')) {
+        const p = s.split('/');
+        if (p.length !== 2) return null;
+        const num = Number(p[0]), den = Number(p[1]);
+        if (!Number.isFinite(num) || !Number.isFinite(den) || den === 0) return null;
+        return { num, den, value: num / den, isFrac: true };
+      }
+      const val = Number(s);
+      return Number.isFinite(val) ? { num: val, den: 1, value: val, isFrac: false } : null;
+    }
+
+    const cfg = {
+      mode: 'basics', timeLimit: 0, countMode: 'auto',
+      topics: new Set(['int_add', 'int_sub', 'frac_addsub', 'int_mul', 'int_div', 'powers', 'frac_muldiv'])
+    };
+    const state = { total: 8, idx: 0, score: 0, current: null, log: [], seen: new Set(), timerId: null, left: 0 };
+
+    const gens = {
+      int_add() { const a = nz(-18, 18), b = nz(-18, 18); return { section: 'Basics', exprHTML: `<span>${fmtSigned(a)} + ${fmtSigned(b)}</span>`, key: `ia:${a},${b}`, ansNum: a + b, ansDen: 1, tip: 'Add magnitudes if same sign; subtract if different.' }; },
+      int_sub() { const a = nz(-18, 18), b = nz(-18, 18); return { section: 'Basics', exprHTML: `<span>${fmtSigned(a)} − ${fmtSigned(b)}</span>`, key: `is:${a},${b}`, ansNum: a - b, ansDen: 1, tip: `Subtracting ${fmtSigned(b)} = adding ${fmtSigned(-b)}.` }; },
+      frac_addsub() {
+        const d1 = rand(2, 6), d2 = rand(2, 6), n1 = nz(-5, 5), n2 = nz(-5, 5), isAdd = Math.random() < 0.5;
+        const r = reduceFrac(isAdd ? n1 * d2 + n2 * d1 : n1 * d2 - n2 * d1, d1 * d2);
+        return { section: 'Basics', exprHTML: `${fracHTML(n1, d1)} <span>${isAdd ? '+' : '−'}</span> ${fracHTML(n2, d2)}`, key: `fa:${n1}/${d1}${isAdd ? '+' : '-'}${n2}/${d2}`, ansNum: r.num, ansDen: r.den, tip: 'Use a common denominator, then simplify.' };
+      },
+      int_mul() { const a = nz(-12, 12), b = nz(-12, 12); return { section: 'Intermediate', exprHTML: `<span>${fmtSigned(a)} × ${fmtSigned(b)}</span>`, key: `im:${Math.min(a,b)},${Math.max(a,b)}`, ansNum: a * b, ansDen: 1, tip: 'Same signs → +, different signs → −.' }; },
+      int_div() { const b = nz(-10, 10), q = nz(-10, 10); return { section: 'Intermediate', exprHTML: `<span>${fmtSigned(b * q)} ÷ ${fmtSigned(b)}</span>`, key: `id:${b*q},${b}`, ansNum: q, ansDen: 1, tip: 'Divide magnitudes, then apply sign rules.' }; },
+      powers() {
+        const base = nz(-9, 9), exp = Math.random() < 0.6 ? 2 : 3;
+        return { section: 'Intermediate', exprHTML: `<span>${base < 0 ? `(${base})` : base}${exp === 2 ? '²' : '³'}</span>`, key: `pw:${base}^${exp}`, ansNum: Math.pow(base, exp), ansDen: 1, tip: `Multiply ${fmtSigned(base)} ${exp} times.` };
+      },
+      frac_muldiv() {
+        const d1 = rand(2, 6), d2 = rand(2, 6), n1 = nz(-5, 5), n2 = nz(-5, 5), isMul = Math.random() < 0.5;
+        const r = reduceFrac(isMul ? n1 * n2 : n1 * d2, isMul ? d1 * d2 : d1 * n2);
+        return { section: 'Intermediate', exprHTML: `${fracHTML(n1, d1)} <span>${isMul ? '×' : '÷'}</span> ${fracHTML(n2, d2)}`, key: `fm:${n1}/${d1}${isMul ? 'x' : '/'}${n2}/${d2}`, ansNum: r.num, ansDen: r.den, tip: isMul ? 'Multiply top & bottom.' : 'Keep, flip, multiply.' };
+      }
+    };
+
+    const BASICS_POOL = ['int_add', 'int_sub', 'frac_addsub'];
+    const INTER_POOL = ['int_mul', 'int_div', 'powers', 'frac_muldiv'];
+
+    function activePool() {
+      const s = [...cfg.topics];
+      if (cfg.mode === 'basics') return s.filter(t => BASICS_POOL.includes(t));
+      if (cfg.mode === 'intermediate') return s.filter(t => INTER_POOL.includes(t));
+      return s;
+    }
+
+    function stopTimer() { if (state.timerId) { clearInterval(state.timerId); state.timerId = null; } }
+
+    function startTimer() {
+      stopTimer();
+      if (!cfg.timeLimit) {
+        el('hudTimer').textContent = '∞';
+        el('hudTimer').classList.remove('urgent');
+        el('timerFill').style.width = '100%';
+        el('timerFill').classList.remove('low');
+        return;
+      }
+      state.left = cfg.timeLimit;
+      const paint = () => {
+        el('hudTimer').textContent = `${state.left}s`;
+        const pct = Math.max(0, (state.left / cfg.timeLimit) * 100);
+        el('timerFill').style.width = `${pct}%`;
+        const low = state.left <= Math.ceil(cfg.timeLimit * 0.3);
+        el('hudTimer').classList.toggle('urgent', low);
+        el('timerFill').classList.toggle('low', low);
+      };
+      paint();
+      state.timerId = setInterval(() => {
+        state.left--;
+        paint();
+        if (state.left <= 0) {
+          stopTimer();
+          sfx.bad();
+          finishQuestion(null, true);
+        }
+      }, 1000);
+    }
+
+    function showView(id) {
+      stopTimer();
+      ['setupView', 'gameView', 'resultsView', 'vaultView'].forEach(v => el(v).classList.toggle('hidden', v !== id));
+    }
+
+    function syncSetupUI() {
+      el('chkBasics').checked = BASICS_POOL.some(t => cfg.topics.has(t));
+      el('chkInter').checked = INTER_POOL.some(t => cfg.topics.has(t));
+      el('cardBasics').classList.toggle('selected', el('chkBasics').checked);
+      el('cardInter').classList.toggle('selected', el('chkInter').checked);
+      document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', cfg.topics.has(c.dataset.topic)));
+      el('countPreview').textContent = cfg.countMode === 'fixed' ? 'Fixed (10)' : cfg.countMode === 'range' ? 'Random (5–15)' : 'Auto-Random (6–12)';
+    }
+
+    el('modeRow').onclick = (e) => { const b = e.target.closest('.opt-btn'); if (!b) return; el('modeRow').querySelectorAll('.opt-btn').forEach(x => x.classList.remove('active')); b.classList.add('active'); cfg.mode = b.dataset.mode; };
+    el('timerRow').onclick = (e) => { const b = e.target.closest('.opt-btn'); if (!b) return; el('timerRow').querySelectorAll('.opt-btn').forEach(x => x.classList.remove('active')); b.classList.add('active'); cfg.timeLimit = Number(b.dataset.sec); };
+    el('countModeRow').onclick = (e) => { const b = e.target.closest('.opt-btn'); if (!b) return; el('countModeRow').querySelectorAll('.opt-btn').forEach(x => x.classList.remove('active')); b.classList.add('active'); cfg.countMode = b.dataset.cmode; syncSetupUI(); };
+    document.querySelectorAll('.chip').forEach(c => c.onclick = (e) => { e.stopPropagation(); cfg.topics.has(c.dataset.topic) ? cfg.topics.delete(c.dataset.topic) : cfg.topics.add(c.dataset.topic); syncSetupUI(); });
+    el('chkBasics').onchange = () => { BASICS_POOL.forEach(t => el('chkBasics').checked ? cfg.topics.add(t) : cfg.topics.delete(t)); syncSetupUI(); };
+    el('chkInter').onchange = () => { INTER_POOL.forEach(t => el('chkInter').checked ? cfg.topics.add(t) : cfg.topics.delete(t)); syncSetupUI(); };
+
+    function startRound() {
+      const pool = activePool();
+      if (!pool.length) return alert('Select at least one topic in your chosen section.');
+      state.total = cfg.countMode === 'fixed' ? 10 : cfg.countMode === 'range' ? rand(5, 15) : rand(6, 12);
+      state.idx = 0; state.score = 0; state.log = []; state.seen = new Set();
+      showView('gameView');
+      loadQuestion(pool);
+    }
+
+    function loadQuestion(pool = activePool()) {
+      let q = null;
+      for (let i = 0; i < 30; i++) { const cand = gens[pick(pool)](); if (!state.seen.has(cand.key)) { state.seen.add(cand.key); q = cand; break; } }
+      state.current = q || gens[pick(pool)]();
+      el('hudProg').textContent = `Q ${state.idx + 1}/${state.total}`;
+      el('hudScore').textContent = `Score: ${state.score}`;
+      el('qBadge').textContent = state.current.section;
+      el('qExpr').innerHTML = state.current.exprHTML;
+      el('ansInput').value = '';
+      el('ansInput').disabled = false;
+      el('feedback').classList.add('hidden');
+      el('actionRow').classList.remove('hidden');
+      el('nextBtn').classList.add('hidden');
+      startTimer();
+    }
+
+    function finishQuestion(parsed, timedOut = false) {
+      stopTimer();
+      const q = state.current;
+      let status = 'bad', label = timedOut ? 'Time up!' : 'Not quite.';
+
+      if (!timedOut && parsed) {
+        const match = Math.abs(parsed.value - q.ansNum / q.ansDen) < 1e-4;
+        if (match) {
+          const r = reduceFrac(parsed.num, parsed.den);
+          if (parsed.isFrac && q.ansDen > 1 && (r.num !== parsed.num || r.den !== parsed.den)) {
+            status = 'warn'; label = 'Equivalent, but simplify!';
+          } else {
+            status = 'ok'; label = 'Correct!'; state.score++; sfx.ok();
+          }
+        } else sfx.bad();
+      }
+
+      const userHTML = timedOut ? '<span>—</span>' : (parsed.isFrac ? fracHTML(parsed.num, parsed.den) : `<span>${parsed.value}</span>`);
+      const ansHTML = fracHTML(q.ansNum, q.ansDen);
+      state.log.push({ ...q, status, userHTML, ansHTML });
+
+      const fb = el('feedback');
+      fb.className = `feedback ${status}`;
+      fb.innerHTML = `<strong>${label}</strong> ${status === 'ok' ? '' : `Answer: ${ansHTML}`}<div>${q.tip}</div>`;
+      fb.classList.remove('hidden');
+      el('hudScore').textContent = `Score: ${state.score}`;
+      el('ansInput').disabled = true;
+      el('actionRow').classList.add('hidden');
+      el('nextBtn').classList.remove('hidden');
+      el('nextBtn').textContent = state.idx + 1 >= state.total ? 'See Results →' : 'Next →';
+    }
+
+    el('checkBtn').onclick = () => { const p = parseFracInput(el('ansInput').value); if (p) finishQuestion(p, false); };
+    el('hintBtn').onclick = () => { const fb = el('feedback'); fb.className = 'feedback hint'; fb.innerHTML = `<strong>Hint:</strong> ${state.current.tip}`; fb.classList.remove('hidden'); };
+    el('nextBtn').onclick = () => {
+      if (state.idx + 1 >= state.total) {
+        showView('resultsView');
+        el('resTitle').textContent = `Score: ${state.score} / ${state.total}`;
+        el('resSub').textContent = `Timer: ${cfg.timeLimit ? cfg.timeLimit + 's' : 'Untimed'} • ${state.total} questions`;
+        el('reviewList').innerHTML = state.log.map((r, i) => `<div class="review-item ${r.status}"><span>Q${i + 1}:</span> ${r.exprHTML} <span>→</span> ${r.userHTML} <span>(Ans:</span> ${r.ansHTML}<span>)</span></div>`).join('');
+      } else { state.idx++; loadQuestion(); }
+    };
+
+    el('keypad').onclick = (e) => {
+      const b = e.target.closest('.key'); if (!b || el('ansInput').disabled) return;
+      const inp = el('ansInput');
+      if (b.dataset.act === 'back') inp.value = inp.value.slice(0, -1);
+      else if (b.dataset.act === 'clear') inp.value = '';
+      else if (b.dataset.ins) inp.value += b.dataset.ins;
+    };
+
+    // Vault Risk-Reward Minigame (virtual chips only)
+    const vault = { round: 0, max: 3, active: 100, banked: 0, mult: 1.5, stake: 10, q: null, resolved: false };
+
+    function paintVault() {
+      el('vaultRound').textContent = `Round ${vault.round + 1}/${vault.max}`;
+      el('chipsActive').textContent = vault.active;
+      el('chipsVault').textContent = vault.banked;
+    }
+
+    function loadVaultRound() {
+      vault.resolved = false;
+      const pool = activePool().length ? activePool() : BASICS_POOL;
+      vault.q = gens[pick(pool)]();
+      el('vaultBadge').textContent = `${vault.mult}× Lane`;
+      el('vaultExpr').innerHTML = vault.q.exprHTML;
+      el('vaultInput').value = '';
+      el('vaultInput').disabled = false;
+      el('vaultFeedback').classList.add('hidden');
+      el('vaultSpinBtn').classList.remove('hidden');
+      el('vaultNextBtn').classList.add('hidden');
+      paintVault();
+    }
+
+    el('vaultBtn').onclick = () => {
+      vault.round = 0;
+      vault.active = 100 + state.score * 15;
+      vault.banked = 0;
+      showView('vaultView');
+      loadVaultRound();
+    };
+
+    el('laneRow').onclick = (e) => { const b = e.target.closest('.lane-btn'); if (!b) return; el('laneRow').querySelectorAll('.lane-btn').forEach(x => x.classList.remove('active')); b.classList.add('active'); vault.mult = Number(b.dataset.mult); };
+    el('stakeRow').onclick = (e) => { const b = e.target.closest('.opt-btn'); if (!b) return; el('stakeRow').querySelectorAll('.opt-btn').forEach(x => x.classList.remove('active')); b.classList.add('active'); vault.stake = b.dataset.stake === 'all' ? 'all' : Number(b.dataset.stake); };
+
+    el('vaultBankBtn').onclick = () => {
+      const lock = Math.floor(vault.active / 2);
+      if (lock <= 0) return;
+      vault.active -= lock;
+      vault.banked += lock;
+      paintVault();
+    };
+
+    el('vaultSpinBtn').onclick = () => {
+      if (vault.resolved) return;
+      const parsed = parseFracInput(el('vaultInput').value);
+      if (!parsed) return;
+      const wager = vault.stake === 'all' ? vault.active : Math.min(vault.stake, vault.active);
+      const ok = Math.abs(parsed.value - vault.q.ansNum / vault.q.ansDen) < 1e-4;
+      vault.resolved = true;
+
+      const fb = el('vaultFeedback');
+      if (ok) {
+        const payout = Math.round(wager * vault.mult);
+        vault.active += payout;
+        sfx.ok();
+        fb.className = 'feedback ok';
+        fb.textContent = `Hit! +${payout} chips (${vault.mult}× on ${wager}).`;
+      } else {
+        vault.active = Math.max(0, vault.active - wager);
+        sfx.bad();
+        fb.className = 'feedback bad';
+        fb.innerHTML = `Missed! Lost ${wager} chips. Answer: ${fracHTML(vault.q.ansNum, vault.q.ansDen)}`;
+      }
+      fb.classList.remove('hidden');
+      el('vaultInput').disabled = true;
+      el('vaultSpinBtn').classList.add('hidden');
+      el('vaultNextBtn').classList.remove('hidden');
+      el('vaultNextBtn').textContent = vault.round + 1 >= vault.max ? 'Cash Out to Results' : 'Next Vault Round ▶';
+      paintVault();
+    };
+
+    el('vaultNextBtn').onclick = () => {
+      vault.round++;
+      if (vault.round >= vault.max) {
+        const totalChips = vault.active + vault.banked;
+        showView('resultsView');
+        el('resTitle').textContent = `Vault Cash-Out: ${totalChips} Chips 🎰`;
+        el('resSub').textContent = `Locked in Vault: ${vault.banked} • Active: ${vault.active}`;
+      } else {
+        loadVaultRound();
+      }
+    };
+
+    el('startBtn').onclick = startRound;
+    el('retryBtn').onclick = startRound;
+    el('menuBtn').onclick = () => showView('setupView');
+    el('backSetupBtn').onclick = () => showView('setupView');
+    el('vaultExitBtn').onclick = () => showView('resultsView');
+
+    syncSetupUI();
+  </script>
+</body>
+</html>
